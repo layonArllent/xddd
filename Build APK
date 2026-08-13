@@ -1,0 +1,45 @@
+ Build APK
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch: {}
+
+# Permisos mínimos necesarios para hacer checkout y subir el artefacto.
+permissions:
+  contents: read
+
+jobs:name
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          # Sin 'flutter-version' fijo: siempre usa la última estable disponible.
+          # El código usa Color.withValues()/toARGB32() (requieren Flutter 3.27+)
+          # y DropdownButtonFormField(initialValue: ...) (requiere Flutter 3.32+),
+          # así que una versión fija antigua (ej. 3.24.0) rompe la compilación.
+
+      - name: Generar carpeta android/ (el repo solo trae lib/ y pubspec.yaml)
+        # Este proyecto se entrega sin las carpetas de plataforma (android/, ios/...)
+        # porque se editan a mano en la nube. "flutter create ." las genera sin
+        # tocar lib/ ni pubspec.yaml existentes. Sin este paso, "flutter build apk"
+        # falla porque no hay ningún proyecto Android real que compilar.
+        run: flutter create . --platforms=android --org com.rpgcompanion --project-name rpg_companion
+
+      - name: Instalar dependencias
+        run: flutter pub get
+
+      - name: Compilar APK
+        run: flutter build apk --release
+
+      - name: Subir APK como artefacto descargable
+        uses: actions/upload-artifact@v4
+        with:
+          name: rpg-companion-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
